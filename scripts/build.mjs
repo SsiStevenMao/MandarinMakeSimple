@@ -4,10 +4,20 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const DATA_PATH = path.join(ROOT, 'data', 'lessons.json');
+const SITE_DATA_PATH = path.join(ROOT, 'data', 'lessons.json');
+const FIXES_PATH = path.join(ROOT, 'fixes-100.json');
 
-const data = JSON.parse(fs.readFileSync(DATA_PATH, 'utf-8'));
-const { site, lessons } = data;
+const siteConfig = JSON.parse(fs.readFileSync(SITE_DATA_PATH, 'utf-8'));
+const site = siteConfig.site;
+const lessons = JSON.parse(fs.readFileSync(FIXES_PATH, 'utf-8'));
+
+const counts = {
+  all: lessons.length,
+  pairs: lessons.filter(l => l.category === 'pairs').length,
+  social: lessons.filter(l => l.category === 'social').length,
+  particles: lessons.filter(l => l.category === 'particles').length,
+  traps: lessons.filter(l => l.category === 'traps').length
+};
 
 function escapeHtml(str) {
   return String(str)
@@ -18,13 +28,22 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function formatNumber(num) {
+  return String(num || 1).padStart(2, '0');
+}
+
+function buildSeoDescription(lesson) {
+  if (lesson.seoDescription) return lesson.seoDescription;
+  return `Learn the 1-second rule for ${lesson.shortTitle} in Mandarin Chinese. ${lesson.subtitle}. Hear audio at 1.0x/0.7x, take a quick drill, and save the printable cheat sheet.`;
+}
+
 function renderPage({ isHome, lesson }) {
   const pageTitle = isHome
-    ? `${site.name} — 1-Minute Real-Life Chinese Fixes`
+    ? `${site.name} — 100 Real-Life 1-Minute Chinese Fixes`
     : `${lesson.title} — ${site.name}`;
   const pageDesc = isHome
-    ? 'Stop sounding like a textbook. Master real-life Mandarin word pairs, social nuances, and tone fixes in 60 seconds with interactive quizzes and native audio cheat sheets.'
-    : lesson.seoDescription;
+    ? 'Stop sounding like a textbook. Master 100 real-life Mandarin word pairs, social nuances, particles, and common traps in 60 seconds with audio, quizzes, and printable cheat sheets.'
+    : buildSeoDescription(lesson);
   const canonicalUrl = isHome
     ? `${site.baseUrl}/`
     : `${site.baseUrl}/mistakes/${lesson.id}`;
@@ -46,7 +65,9 @@ function renderPage({ isHome, lesson }) {
   };
 
   const safeSiteJson = JSON.stringify(site).replace(/<\/script>/gi, '<\\/script>');
-  const safeLessonsJson = JSON.stringify(lessons).replace(/<\/script>/gi, '<\\/script>');
+  const safeFallbackJson = JSON.stringify([lesson]).replace(/<\/script>/gi, '<\\/script>');
+  const dataUrl = isHome ? './fixes-100.json' : '/fixes-100.json';
+  const initialLessonId = isHome ? '' : lesson.id;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -145,22 +166,24 @@ function renderPage({ isHome, lesson }) {
   <main class="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
 
     <!-- Filter & Search Strip -->
-    <section class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div class="flex flex-wrap items-center gap-2" id="categoryTabs">
-        <button type="button" data-cat="all" class="cat-tab rounded-full bg-ink px-3.5 py-1.5 text-xs font-semibold text-white transition">All Fixes (${lessons.length})</button>
-        <button type="button" data-cat="pairs" class="cat-tab rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-medium text-muted transition hover:border-stone-400 hover:text-ink">Word Pairs</button>
-        <button type="button" data-cat="social" class="cat-tab rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-medium text-muted transition hover:border-stone-400 hover:text-ink">Social Nuance</button>
-        <button type="button" data-cat="particles" class="cat-tab rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-medium text-muted transition hover:border-stone-400 hover:text-ink">Particles</button>
+        <button type="button" data-cat="all" class="cat-tab rounded-full bg-ink px-3.5 py-1.5 text-xs font-semibold text-white transition">All Fixes (${counts.all})</button>
+        <button type="button" data-cat="pairs" class="cat-tab rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-medium text-muted transition hover:border-stone-400 hover:text-ink">Word Pairs (${counts.pairs})</button>
+        <button type="button" data-cat="social" class="cat-tab rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-medium text-muted transition hover:border-stone-400 hover:text-ink">Social Nuance (${counts.social})</button>
+        <button type="button" data-cat="particles" class="cat-tab rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-medium text-muted transition hover:border-stone-400 hover:text-ink">Particles (${counts.particles})</button>
+        <button type="button" data-cat="traps" class="cat-tab rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-medium text-muted transition hover:border-stone-400 hover:text-ink">Common Traps (${counts.traps})</button>
       </div>
-      <div class="relative w-full sm:w-60">
+      <div class="relative w-full lg:w-64">
         <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"></i>
-        <input id="searchInput" type="text" placeholder="Search e.g. know, want, 2..." class="w-full rounded-full border border-stone-200 bg-white py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-muted/70 focus:border-seal focus:outline-none" />
+        <input id="searchInput" type="text" placeholder="Search 100 fixes (e.g. know, #42)..." class="w-full rounded-full border border-stone-200 bg-white py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-muted/70 focus:border-seal focus:outline-none" />
       </div>
     </section>
 
-    <!-- Lesson Selector Cards -->
-    <section class="mb-8">
+    <!-- Lesson Selector Cards + Pagination -->
+    <section class="mb-7">
       <div id="lessonGrid" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"></div>
+      <div id="lessonPagination" class="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted"></div>
     </section>
 
     <!-- Active Lesson Workspace -->
@@ -170,6 +193,7 @@ function renderPage({ isHome, lesson }) {
       <div class="mb-6 flex flex-col gap-4 border-b border-stone-100 pb-6 md:flex-row md:items-start md:justify-between">
         <div class="max-w-2xl">
           <div class="mb-2 flex flex-wrap items-center gap-2">
+            <span id="lessonNumberPill" class="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-0.5 font-mono text-[11px] font-bold text-ink">#${formatNumber(lesson.number)}</span>
             <span id="lessonBadge" class="inline-flex items-center rounded-full bg-seal/10 px-2.5 py-0.5 text-[11px] font-semibold text-seal">${escapeHtml(lesson.categoryLabel)}</span>
             <span id="lessonDuration" class="inline-flex items-center gap-1 text-xs text-muted">
               <i data-lucide="clock" class="h-3.5 w-3.5"></i> 60-sec Fix
@@ -301,8 +325,9 @@ function renderPage({ isHome, lesson }) {
 
   <script>
     window.__SITE__ = ${safeSiteJson};
-    window.__LESSONS__ = ${safeLessonsJson};
-    window.__INITIAL_LESSON_ID__ = ${JSON.stringify(lesson.id)};
+    window.__FALLBACK_LESSONS__ = ${safeFallbackJson};
+    window.__DATA_URL__ = ${JSON.stringify(dataUrl)};
+    window.__INITIAL_LESSON_ID__ = ${JSON.stringify(initialLessonId)};
   </script>
   <script src="/assets/app.js"></script>
 </body>
@@ -314,8 +339,10 @@ function renderPage({ isHome, lesson }) {
 fs.writeFileSync(path.join(ROOT, 'index.html'), renderPage({ isHome: true, lesson: lessons[0] }), 'utf-8');
 
 // 2. Build per-lesson SEO routes: /mistakes/<slug>/index.html
+const mistakesDir = path.join(ROOT, 'mistakes');
+fs.mkdirSync(mistakesDir, { recursive: true });
 for (const lesson of lessons) {
-  const dir = path.join(ROOT, 'mistakes', lesson.id);
+  const dir = path.join(mistakesDir, lesson.id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'index.html'), renderPage({ isHome: false, lesson }), 'utf-8');
 }
@@ -339,4 +366,4 @@ Sitemap: ${site.baseUrl}/sitemap.xml
 `;
 fs.writeFileSync(path.join(ROOT, 'robots.txt'), robots, 'utf-8');
 
-console.log(`Built index.html, ${lessons.length} SEO routes under /mistakes/, sitemap.xml, and robots.txt`);
+console.log(`Built index.html, ${lessons.length} SEO routes under /mistakes/, sitemap.xml, and robots.txt`, counts);
