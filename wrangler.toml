@@ -1,0 +1,8 @@
+name = "simple-mandarin"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "."
+
+[[d1_databases]]
+binding = "WAITLIST_DB"
+database_name = "mandarin-waitlist-db"
+database_id = "e54e1a88-dbb5-4bfb-80d9-c56278050d04"
